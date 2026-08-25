@@ -1,16 +1,23 @@
+---
 name: Automation CI
 
-on:
+"on":
   push:
-    branches: ["main"]
+    branches:
+      - main
   pull_request:
-    branches: ["main"]
+    branches:
+      - main
   workflow_dispatch:
 
 jobs:
   lint:
     name: Lint and syntax
     runs-on: ubuntu-latest
+
+    env:
+      ANSIBLE_CONFIG: ${{ github.workspace }}/ansible/ansible.cfg
+      ANSIBLE_ROLES_PATH: ${{ github.workspace }}/ansible/roles
 
     steps:
       - name: Checkout
@@ -32,8 +39,6 @@ jobs:
         run: ansible-lint ansible/playbooks/site.yml ansible/playbooks/verify.yml
 
       - name: Syntax check
-        env:
-          ANSIBLE_CONFIG: ansible/ansible.cfg
         run: ansible-playbook ansible/playbooks/site.yml --syntax-check
 
   integration:
