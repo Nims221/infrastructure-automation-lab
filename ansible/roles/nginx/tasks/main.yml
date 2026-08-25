@@ -1,0 +1,60 @@
+---
+- name: Install Nginx
+  ansible.builtin.apt:
+    name: nginx
+    state: present
+
+- name: Create document root
+  ansible.builtin.file:
+    path: "{{ nginx_document_root }}"
+    state: directory
+    owner: www-data
+    group: www-data
+    mode: "0755"
+
+- name: Deploy landing page
+  ansible.builtin.template:
+    src: index.html.j2
+    dest: "{{ nginx_document_root }}/index.html"
+    owner: www-data
+    group: www-data
+    mode: "0644"
+  notify: Reload nginx
+
+- name: Deploy Nginx site configuration
+  ansible.builtin.template:
+    src: automation-lab.conf.j2
+    dest: /etc/nginx/sites-available/automation-lab.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload nginx
+
+- name: Enable automation lab site
+  ansible.builtin.file:
+    src: /etc/nginx/sites-available/automation-lab.conf
+    dest: /etc/nginx/sites-enabled/automation-lab.conf
+    state: link
+    force: true
+  notify: Reload nginx
+
+- name: Disable default Nginx site
+  ansible.builtin.file:
+    path: /etc/nginx/sites-enabled/default
+    state: absent
+  notify: Reload nginx
+
+- name: Validate Nginx configuration
+  ansible.builtin.command: nginx -t
+  changed_when: false
+
+- name: Check whether Nginx is running
+  ansible.builtin.command: pgrep -x nginx
+  register: nginx_process
+  changed_when: false
+  failed_when: false
+
+- name: Start Nginx when not running
+  ansible.builtin.command: nginx
+  when: nginx_process.rc != 0
+  changed_when: true

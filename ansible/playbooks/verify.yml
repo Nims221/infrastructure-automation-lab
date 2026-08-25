@@ -1,0 +1,46 @@
+---
+- name: Verify automated configuration
+  hosts: automation_targets
+  become: true
+  gather_facts: false
+
+  tasks:
+    - name: Check managed user
+      ansible.builtin.command: id devops
+      register: verify_user
+      changed_when: false
+
+    - name: Assert managed user exists
+      ansible.builtin.assert:
+        that:
+          - "'devops' in verify_user.stdout"
+          - "'opsadmin' in verify_user.stdout"
+
+    - name: Validate Nginx configuration
+      ansible.builtin.command: nginx -t
+      changed_when: false
+
+    - name: Check local HTTP endpoint
+      ansible.builtin.uri:
+        url: http://127.0.0.1/
+        status_code: 200
+        return_content: true
+      register: verify_http
+
+    - name: Assert landing page identity
+      ansible.builtin.assert:
+        that:
+          - "'Infrastructure Automation Lab' in verify_http.content"
+
+    - name: Read effective SSH daemon configuration
+      ansible.builtin.command: sshd -T
+      register: sshd_effective
+      changed_when: false
+
+    - name: Assert SSH hardening
+      ansible.builtin.assert:
+        that:
+          - "'permitrootlogin no' in sshd_effective.stdout"
+          - "'permitemptypasswords no' in sshd_effective.stdout"
+          - "'x11forwarding no' in sshd_effective.stdout"
+          - "'maxauthtries 3' in sshd_effective.stdout"

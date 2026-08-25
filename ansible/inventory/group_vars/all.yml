@@ -1,0 +1,15 @@
+---
+managed_admin_group: opsadmin
+managed_admin_user: devops
+
+common_packages:
+  - curl
+  - git
+  - htop
+  - jq
+  - vim
+  - unzip
+
+nginx_server_name: _
+nginx_document_root: /var/www/automation-lab
+nginx_page_title: "Infrastructure Automation Lab"

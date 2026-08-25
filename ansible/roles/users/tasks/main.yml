@@ -1,0 +1,25 @@
+---
+- name: Ensure managed admin group exists
+  ansible.builtin.group:
+    name: "{{ managed_admin_group }}"
+    state: present
+
+- name: Ensure managed admin user exists
+  ansible.builtin.user:
+    name: "{{ managed_admin_user }}"
+    groups:
+      - "{{ managed_admin_group }}"
+      - sudo
+    append: true
+    shell: /bin/bash
+    create_home: true
+    state: present
+
+- name: Configure passwordless sudo for managed admin
+  ansible.builtin.copy:
+    dest: "/etc/sudoers.d/{{ managed_admin_user }}"
+    content: "{{ managed_admin_user }} ALL=(ALL) NOPASSWD:ALL\n"
+    owner: root
+    group: root
+    mode: "0440"
+    validate: "visudo -cf %s"

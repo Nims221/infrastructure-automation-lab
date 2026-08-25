@@ -1,0 +1,53 @@
+services:
+  target:
+    build:
+      context: ./docker/target
+    container_name: automation-lab-target
+    hostname: automation-target
+
+    ports:
+      - "2222:22"
+      - "8080:80"
+
+    networks:
+      automation_lab:
+        aliases:
+          - target
+          - automation-target
+
+    healthcheck:
+      test: ["CMD-SHELL", "ss -lnt | grep -q ':22 '"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+      start_period: 5s
+
+  ansible:
+    build:
+      context: .
+      dockerfile: docker/controller/Dockerfile
+
+    working_dir: /workspace
+
+    volumes:
+      - ./:/workspace
+
+    environment:
+      ANSIBLE_CONFIG: /workspace/ansible/ansible.cfg
+
+    networks:
+      - automation_lab
+
+    depends_on:
+      target:
+        condition: service_healthy
+
+    command: >
+      sh -lc "
+      ansible-playbook ansible/playbooks/site.yml &&
+      ansible-playbook ansible/playbooks/verify.yml
+      "
+
+networks:
+  automation_lab:
+    driver: bridge

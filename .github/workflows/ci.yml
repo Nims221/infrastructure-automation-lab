@@ -1,0 +1,72 @@
+name: Automation CI
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+  workflow_dispatch:
+
+jobs:
+  lint:
+    name: Lint and syntax
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install automation tooling
+        run: pip install -r requirements.txt
+
+      - name: YAML lint
+        run: yamllint ansible .github/workflows
+
+      - name: Ansible lint
+        run: ansible-lint ansible/playbooks/site.yml ansible/playbooks/verify.yml
+
+      - name: Syntax check
+        env:
+          ANSIBLE_CONFIG: ansible/ansible.cfg
+        run: ansible-playbook ansible/playbooks/site.yml --syntax-check
+
+  integration:
+    name: Provision and verify
+    needs: lint
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build target
+        run: docker compose up -d --build target
+
+      - name: Apply and verify configuration
+        run: docker compose run --rm ansible
+
+      - name: Run second application
+        run: |
+          docker compose run --rm ansible sh -lc \
+            "ansible-playbook ansible/playbooks/site.yml" \
+            | tee second-run.log
+
+      - name: Check idempotence
+        run: grep -q "changed=0" second-run.log
+
+      - name: Verify HTTP endpoint
+        run: curl --fail --retry 5 --retry-delay 2 http://127.0.0.1:8080/health
+
+      - name: Show target logs
+        if: always()
+        run: docker compose logs target
+
+      - name: Cleanup
+        if: always()
+        run: docker compose down -v
