@@ -21,8 +21,7 @@ RUN apt-get update \
     && printf '%s\n' \
        'PasswordAuthentication yes' \
        'PermitRootLogin no' \
-       > /etc/ssh/sshd_config.d/10-bootstrap.conf \
-    && rm -rf /var/lib/apt/lists/*
+       > /etc/ssh/sshd_config.d/10-bootstrap.conf
 
 EXPOSE 22 80
 
